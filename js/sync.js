@@ -53,6 +53,7 @@ window.OS = window.OS || {};
         settings: s.settings,
         log: s.log,
         logT: s.logT,
+        pyq: s.pyq || {},
         sessions: s.sessions,
         meta: s.meta
       };

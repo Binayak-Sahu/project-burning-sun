@@ -89,6 +89,25 @@
     return { log, logT };
   }
 
+  /* PYQ log: { day: { section: {d: done, w: wrong, t, by} } }. Every
+     day-and-section pair is its own cell with its own stamp, so logging
+     Organic on a phone never clobbers Algebra typed on a laptop. A copy
+     that has no pyq at all (an older build) simply contributes nothing. */
+  function mergePyq(a, b) {
+    const A = (a && a.pyq) || {}, B = (b && b.pyq) || {};
+    const out = {};
+    new Set([...Object.keys(A), ...Object.keys(B)]).forEach(day => {
+      const da = A[day] || {}, db = B[day] || {};
+      const row = {};
+      new Set([...Object.keys(da), ...Object.keys(db)]).forEach(sec => {
+        const c = mergeCell(da[sec], db[sec]);
+        if (c) row[sec] = c;
+      });
+      if (Object.keys(row).length) out[day] = row;
+    });
+    return out;
+  }
+
   function merge(a, b) {
     if (!a) return b;
     if (!b) return a;
@@ -104,6 +123,7 @@
         settings: w.settings || {},
         log: w.log || {},
         logT: w.logT || {},
+        pyq: w.pyq || {},
         sessions: dedupeSessions(w.sessions || []),
         meta: Object.assign({}, w.meta || {}, { updated: new Date().toISOString() })
       };
@@ -129,6 +149,7 @@
       settings: settings || {},
       log: logs.log,
       logT: logs.logT,
+      pyq: mergePyq(a, b),
       sessions: dedupeSessions([...(a.sessions || []), ...(b.sessions || [])]),
       meta: {
         created: (a.meta && a.meta.created) || (b.meta && b.meta.created) || new Date().toISOString(),
@@ -152,5 +173,5 @@
     return out.slice(-800);
   }
 
-  return { merge, mergeChapter, mergeCell, mergeLog };
+  return { merge, mergeChapter, mergeCell, mergeLog, mergePyq };
 }));

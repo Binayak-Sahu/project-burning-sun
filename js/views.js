@@ -567,6 +567,147 @@ window.OS = window.OS || {};
   }
 
   /* ============================================================
+     0. PYQ tracker — section totals, pace floor, daily log
+     ============================================================ */
+  const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+  const fmtDay = d => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+  function renderPyq() {
+    const P = C.PYQ;
+    /* Files can arrive from different caches for a moment after a deploy;
+       if any half of this feature is missing, sit it out rather than crash. */
+    if (!P || !$('pyq') || !E.pyqStats || !S.setPyq) return;
+    const today = OS.today();
+    const st = E.pyqStats(S, today);
+
+    $('pyqHint').innerHTML = `${esc(P.label)} · plan ${fmtDay(P.start)} → ${fmtDay(P.cutoff)} ·
+      <a href="${esc(P.source)}" target="_blank" rel="noopener">ExamSide</a>`;
+
+    /* ---- headline figures ---- */
+    const ahead = st.daysAhead;
+    const aheadTxt = Math.abs(ahead) < 0.05 ? 'on the line'
+      : (ahead > 0 ? '+' : '−') + Math.abs(ahead).toFixed(1) + (Math.abs(ahead) >= 0.95 && Math.abs(ahead) < 1.05 ? ' day' : ' days');
+    const aheadCls = ahead >= 0 ? 'good' : 'bad';
+    const floorTxt = st.cleared
+      ? 'targets cleared — every question now is stretch'
+      : st.daysLeft
+        ? (st.doneToday >= st.floor
+          ? `floor of ${st.floor} cleared — the rest of today is pure lead`
+          : `floor ${st.floor} today · ${st.floor - st.doneToday} to clear it`)
+        : 'plan window over — keep going';
+    const bestTxt = st.best ? `${st.best} <small>on ${fmtDay(st.bestDay)}</small>` : '—';
+    const record = st.doneToday && st.doneToday >= st.best && st.best > 0;
+
+    $('pyqTop').innerHTML = `
+      <div class="pq-stat main">
+        <span class="k">Done</span>
+        <span class="v">${st.counted.toLocaleString()}<small> / ${st.target.toLocaleString()}</small></span>
+        <span class="s">${pct(st.target ? st.counted / st.target : 0)} of the 2026 papers${st.done > st.counted ? ` · +${st.done - st.counted} beyond targets` : ''}</span>
+      </div>
+      <div class="pq-stat">
+        <span class="k">Schedule</span>
+        <span class="v ${aheadCls}">${aheadTxt}</span>
+        <span class="s">${ahead >= 0 ? 'ahead of' : 'behind'} the plan line</span>
+      </div>
+      <div class="pq-stat">
+        <span class="k">Today</span>
+        <span class="v">${st.doneToday}${record ? ' <small class="rec">new best</small>' : ''}</span>
+        <span class="s">${floorTxt}</span>
+      </div>
+      <div class="pq-stat">
+        <span class="k">Personal best</span>
+        <span class="v">${bestTxt}</span>
+        <span class="s">7-day avg ${Math.round(st.avg7)}/day</span>
+      </div>
+      <div class="pq-stat">
+        <span class="k">Accuracy</span>
+        <span class="v">${pct(st.acc)}</span>
+        <span class="s">${st.weakest ? `weakest: <b>${esc(st.weakest.name)}</b> ${pct(st.weakest.acc)}` : `shows after ${P.MIN_FOR_ACCURACY} in a section`}</span>
+      </div>`;
+
+    /* ---- sections, grouped by subject ---- */
+    const groups = C.SUBJECT_ORDER.map(sub => {
+      const rows = st.list.filter(x => x.subject === sub);
+      const t = rows.reduce((a, x) => a + x.target, 0);
+      const c = rows.reduce((a, x) => a + x.capped, 0);
+      const body = rows.map(x => {
+        const weak = st.weakest && st.weakest.id === x.id;
+        const accCls = x.acc == null || x.done < P.MIN_FOR_ACCURACY ? '' : x.acc >= 0.8 ? 'good' : x.acc >= 0.6 ? 'mid' : 'bad';
+        return `<div class="pq-row${weak ? ' weak' : ''}${x.done >= x.target ? ' full' : ''}">
+          <span class="n">${esc(x.name)}${weak ? ' <em>weakest</em>' : ''}</span>
+          <span class="f">${x.done}<small>/${x.target}</small>${x.beyond ? ` <b>+${x.beyond}</b>` : ''}</span>
+          <span class="a ${accCls}" title="Accuracy: questions right out of questions done">${x.done ? pct(x.acc) : ''}</span>
+          <span class="pq-bar" role="img" aria-label="${esc(x.name)}: ${x.done} of ${x.target}"><i style="width:${(x.pct * 100).toFixed(1)}%"></i></span>
+        </div>`;
+      }).join('');
+      return `<div class="pq-group">
+        <h4>${esc(sub)} <span>${c}/${t}</span></h4>${body}</div>`;
+    }).join('');
+    $('pyqGrid').innerHTML = groups;
+
+    /* ---- the daily log ----
+       A sync every 25 s re-renders the page; rebuilding the form then
+       would wipe a half-typed number. Leave it alone while it has focus. */
+    const logHost = $('pyqLog');
+    if (logHost.contains(document.activeElement) && logHost.dataset.day === V.pyqDay && logHost.dataset.unlocked === String(S.unlocked)) return;
+
+    if (!S.unlocked) {
+      logHost.dataset.unlocked = 'false';
+      logHost.innerHTML = `<p class="pq-lock">Unlock editing (<kbd>L</kbd>) to log today's questions.</p>`;
+      return;
+    }
+
+    if (!V.pyqDay || V.pyqDay > today) V.pyqDay = today;
+    const day = V.pyqDay;
+    const row = (S.state.pyq || {})[day] || {};
+    logHost.dataset.day = day;
+    logHost.dataset.unlocked = 'true';
+
+    const fields = P.SECTIONS.map(s => {
+      const c = row[s.id] || {};
+      return `<label class="pq-in">
+        <span class="n">${esc(s.name)}<small>${esc(s.subject.slice(0, 4))}</small></span>
+        <input type="number" inputmode="numeric" min="0" max="999" data-sec="${s.id}" data-k="d"
+          value="${c.d || ''}" placeholder="done" aria-label="${esc(s.name)} questions done">
+        <input type="number" inputmode="numeric" min="0" max="999" data-sec="${s.id}" data-k="w"
+          value="${c.w || ''}" placeholder="wrong" aria-label="${esc(s.name)} questions wrong">
+      </label>`;
+    }).join('');
+
+    logHost.innerHTML = `
+      <div class="pq-loghead">
+        <h4>Log a day</h4>
+        <input type="date" id="pyqDay" value="${day}" max="${today}" aria-label="Day to log">
+        <span class="hint">Enter that day's totals per section. Typing again replaces, never adds.</span>
+      </div>
+      <div class="pq-fields">${fields}</div>`;
+
+    $('pyqDay').onchange = e => {
+      const v = e.target.value;
+      V.pyqDay = v && v <= today ? v : today;
+      logHost.dataset.day = '';
+      renderPyq();
+    };
+    qsa('input[data-sec]', logHost).forEach(inp => {
+      inp.onchange = () => {
+        const id = inp.dataset.sec;
+        const pair = qsa(`input[data-sec="${id}"]`, logHost);
+        const d = pair.find(x => x.dataset.k === 'd').value;
+        const w = pair.find(x => x.dataset.k === 'w').value;
+        if (+w > +d) {
+          pair.find(x => x.dataset.k === 'w').value = Math.round(+d) || '';
+          toast('Wrong can’t be more than done — capped', 'bad');
+        }
+        if (S.setPyq(V.pyqDay, id, d, w)) {
+          const s = P.SECTIONS.find(x => x.id === id);
+          const c = S.state.pyq[V.pyqDay][id];
+          toast(`${s.name}: ${c.d} done, ${c.w} wrong — ${day === today ? 'today' : fmtDay(day)}`, 'good');
+        }
+      };
+    });
+  }
+
+  /* ============================================================
      7. Chrome: tabs, filters, legend, lock state
      ============================================================ */
   function renderChrome(rows, books, allScoped) {
@@ -663,6 +804,7 @@ window.OS = window.OS || {};
 
       renderChrome(rows, books, all);
       renderCountdown(rows, books);
+      renderPyq();
       renderBookCards(rows, books, minutes);
       renderQueues(rows, books, minutes);
       OS.Timer.invalidate();

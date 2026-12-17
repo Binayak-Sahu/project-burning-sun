@@ -270,6 +270,26 @@ headers must match the book names.
 Nothing connects to the sheet — this is a one-time paste. Do it while unlocked and
 the result syncs to everyone.
 
+## PYQ tracker
+
+Section 00 on the main page tracks JEE Main previous-year questions by ExamSide's
+eleven sections (Mechanics, Electricity, Optics, Modern Physics; Physical, Inorganic,
+Organic; Algebra, Trigonometry, Coordinate Geometry, Calculus). Targets are each
+section's question count in the 2026 papers; edit `PYQ` in `js/config.js` to change
+them, the plan dates, or the sections.
+
+- **Log a day** (unlocked only): that day's totals per section, done and wrong. Typing
+  again replaces the number, it never adds, and any past day can be corrected.
+- **Schedule** is how far ahead of a straight plan line from `start` to `cutoff` you are,
+  in days of average pace. **Floor** is what is left divided by the days left: the least
+  that still finishes on time. It is a floor, not a quota, so nothing says "done for today".
+- **Accuracy** per section is (done − wrong) / done; the lowest, once a section has 10
+  done, is flagged as the weakest. Questions beyond a section's target show as `+N` and
+  do not pay off another section's debt.
+
+Each day-and-section pair carries its own timestamp and merges like a book cell, so two
+devices logging different sections on the same day both keep their numbers.
+
 ## Watching someone else's board
 
 Every change stamps the name of whoever made it, and the **Activity** panel turns
