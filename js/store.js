@@ -89,6 +89,7 @@ window.OS = window.OS || {};
       },
       log: {},        // { 'YYYY-MM-DD': pomodoroCount }
       logT: {},       // { 'YYYY-MM-DD': lastTouchedMs }  -- drives log merging
+      pyq: {},        // { 'YYYY-MM-DD': { sectionId: {d, w, t, by} } }
       sessions: [],   // { at, chapterId, book, minutes }
       meta: { created: new Date().toISOString(), updated: new Date().toISOString() }
     };
@@ -185,6 +186,7 @@ window.OS = window.OS || {};
       s.settings = Object.assign({}, base.settings, s.settings || {});
       s.log = s.log || {};
       s.logT = s.logT || {};
+      s.pyq = (s.pyq && typeof s.pyq === 'object') ? s.pyq : {};
       s.epoch = typeof s.epoch === 'number' ? s.epoch : 0;
       s.sessions = Array.isArray(s.sessions) ? s.sessions.filter(x => x && x.at) : [];
       s.meta = Object.assign({}, base.meta, s.meta || {});
@@ -416,6 +418,25 @@ window.OS = window.OS || {};
     loggedOn(dateStr) { return this.state.log[dateStr] || 0; },
     loggedToday() { return this.loggedOn(today()); },
 
+    /* ---------- PYQ log ----------
+       Sets (not adds) the count for one section on one day, so typing
+       the day's total twice never double-counts. Wrong is clamped to
+       done. Not part of undo, same as pomodoros. */
+    setPyq(day, sectionId, done, wrong) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today()) return false;
+      if (!(C.PYQ.SECTIONS || []).some(x => x.id === sectionId)) return false;
+      const d = Math.max(0, Math.min(999, Math.round(+done) || 0));
+      const w = Math.max(0, Math.min(d, Math.round(+wrong) || 0));
+      const row = this.state.pyq[day] || (this.state.pyq[day] = {});
+      const was = row[sectionId];
+      if (was && was.d === d && was.w === w) return false;
+      /* Zero is kept as a stamped cell, not deleted: like the pomodoro
+         log, that is how a correction down to nothing reaches other devices. */
+      row[sectionId] = { d, w, t: now(), by: who() };
+      this.persist(); this.emit();
+      return true;
+    },
+
     who, setWho,
 
     /* Everyone who has touched this board, most recently first. */
@@ -430,6 +451,8 @@ window.OS = window.OS || {};
         note(ch.bS, ch.tS); note(ch.bC, ch.tC); note(ch.by, ch.t);
       });
       this.sessionsLive().forEach(x => note(x.by, x.ms || Date.parse(x.at)));
+      Object.values(this.state.pyq || {}).forEach(row =>
+        Object.values(row).forEach(c => note(c.by, c.t)));
       return [...seen.entries()]
         .map(([name, last]) => ({ name, last }))
         .sort((a, b) => b.last - a.last);

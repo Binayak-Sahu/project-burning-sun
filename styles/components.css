@@ -650,3 +650,77 @@ tbody tr:focus-within .rowtools { opacity: 1; }
    (The spanning cell was being auto-placed into the first column.) */
 .person .nm, .person .stat { grid-column: 1; }
 .person .seen { grid-column: 2; grid-row: 1 / 3; text-align: right; }
+
+/* ---------- PYQ tracker ---------- */
+.pyq { margin-bottom: var(--gap-lg); }
+.pyq .hint a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pyqcard { gap: 16px; }
+.pyq-top {
+  display: grid; gap: 1px; background: var(--rule);
+  grid-template-columns: 1.4fr repeat(4, 1fr);
+  border: 1px solid var(--rule);
+}
+.pq-stat { background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pq-stat .k { font-family: var(--mono); font-size: var(--t-micro); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
+.pq-stat .v { font-family: var(--mono); font-size: 22px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pq-stat.main .v { font-size: 30px; letter-spacing: -.02em; }
+.pq-stat .v small { font-size: 12px; color: var(--ink-soft); font-weight: 400; }
+.pq-stat .v.good { color: var(--done); }
+.pq-stat .v.bad { color: var(--doubt); }
+.pq-stat .v .rec { color: var(--prog); text-transform: uppercase; letter-spacing: .1em; font-size: 10px; }
+.pq-stat .s { font-size: 12px; color: var(--ink-soft); line-height: 1.35; }
+.pq-stat .s b { color: var(--doubt); font-weight: 600; }
+
+.pyq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--gap); }
+.pq-group h4 {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-family: var(--mono); font-size: var(--t-eyebrow); letter-spacing: .14em; text-transform: uppercase;
+  padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--rule);
+}
+.pq-group h4 span { color: var(--ink-soft); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.pq-row {
+  display: grid; grid-template-columns: 1fr auto 3.2em; column-gap: 10px; row-gap: 4px;
+  align-items: baseline; padding: 7px 0 8px; border-bottom: 1px dashed var(--rule-soft);
+  font-size: 13.5px;
+}
+.pq-row .n em { font-style: normal; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--doubt); margin-left: 4px; }
+.pq-row .f { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.pq-row .f small { color: var(--ink-soft); }
+.pq-row .f b { color: var(--done); font-weight: 500; font-size: 11.5px; }
+.pq-row .a { font-family: var(--mono); font-size: 11.5px; text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pq-row .a.good { color: var(--done); }
+.pq-row .a.mid { color: var(--prog); }
+.pq-row .a.bad { color: var(--doubt); font-weight: 600; }
+.pq-row.weak { background: var(--doubt-wash); margin: 0 -6px; padding-left: 6px; padding-right: 6px; }
+.pq-bar { grid-column: 1 / -1; height: 6px; border: 1px solid var(--rule); display: block; overflow: hidden; }
+.pq-bar i { display: block; height: 100%; background: var(--prog); transition: width var(--slow, .4s) var(--ease); }
+.pq-row.full .pq-bar i { background: var(--done); }
+
+.pyq-log { border-top: 1px dashed var(--rule); padding-top: 12px; }
+.pq-lock { font-size: 13px; color: var(--ink-soft); }
+.pq-loghead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.pq-loghead h4 { font-family: var(--mono); font-size: var(--t-eyebrow); letter-spacing: .14em; text-transform: uppercase; color: var(--edit); }
+.pq-loghead .hint { font-size: 12px; color: var(--ink-soft); flex-basis: 100%; }
+.pq-loghead input[type="date"] {
+  font: inherit; font-family: var(--mono); font-size: 16px; color: var(--ink);
+  background: var(--card-sunk); border: 1px solid var(--rule); padding: 6px 8px; min-height: var(--tap);
+}
+.pq-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 14px; }
+.pq-in { display: grid; grid-template-columns: 1fr 4.6em 4.6em; gap: 6px; align-items: center; }
+.pq-in .n { font-size: 13.5px; }
+.pq-in .n small { margin-left: 6px; font-family: var(--mono); font-size: 9.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .08em; }
+.pq-in input {
+  width: 100%; min-width: 0; min-height: var(--tap);
+  font-family: var(--mono); font-size: 16px; color: var(--ink); text-align: right;
+  background: var(--card-sunk); border: 1px solid var(--rule); padding: 6px 8px;
+  -moz-appearance: textfield;
+}
+.pq-in input[data-k="w"] { color: var(--doubt); }
+.pq-in input:focus { outline: 2px solid var(--edit); outline-offset: -1px; border-color: transparent; }
+.pq-in input::-webkit-outer-spin-button, .pq-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+@media (max-width: 860px) {
+  .pyq-top { grid-template-columns: repeat(2, 1fr); }
+  .pq-stat.main { grid-column: 1 / -1; }
+}
+@media print { .pyq-log { display: none; } }

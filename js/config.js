@@ -88,6 +88,31 @@ OS.CONFIG = {
   WEIGHT: { doubt: 100, wip: 40, taught: 12, untaught: 1 },
 
   PACE_WINDOW: 14,       // days shown in the pace chart
+
+  /* PYQ tracker. Sections mirror ExamSide's JEE Main grouping; each
+     target is that section's question count in the 2026 papers (out of
+     syllabus chapters left out). The pace is a floor, never a cap:
+     the board shows how far ahead of it you are, not "quota met". */
+  PYQ: {
+    label: 'JEE Main 2026 PYQs',
+    source: 'https://questions.examside.com/past-years/jee/jee-main',
+    start: '2026-12-18',
+    cutoff: '2027-01-07',
+    MIN_FOR_ACCURACY: 10,
+    SECTIONS: [
+      { id: 'mech',  subject: 'Physics',   name: 'Mechanics',           target: 221 },
+      { id: 'elec',  subject: 'Physics',   name: 'Electricity',         target: 135 },
+      { id: 'opt',   subject: 'Physics',   name: 'Optics',              target: 58 },
+      { id: 'mod',   subject: 'Physics',   name: 'Modern Physics',      target: 61 },
+      { id: 'phys',  subject: 'Chemistry', name: 'Physical',            target: 173 },
+      { id: 'inorg', subject: 'Chemistry', name: 'Inorganic',           target: 124 },
+      { id: 'org',   subject: 'Chemistry', name: 'Organic',             target: 178 },
+      { id: 'alg',   subject: 'Maths',     name: 'Algebra',             target: 245 },
+      { id: 'trig',  subject: 'Maths',     name: 'Trigonometry',        target: 22 },
+      { id: 'coord', subject: 'Maths',     name: 'Coordinate Geometry', target: 71 },
+      { id: 'calc',  subject: 'Maths',     name: 'Calculus',            target: 131 }
+    ]
+  },
   SUBJECT_ORDER: ['Physics', 'Chemistry', 'Maths']
 };
 

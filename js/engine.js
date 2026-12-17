@@ -254,8 +254,87 @@ window.OS = window.OS || {};
     return out;
   }
 
+  /* ---------- PYQ tracker ----------
+     Everything here is derived from the day-by-day log, so there is one
+     source of truth and no running total that can drift.
+
+     The plan is a straight line from `start` to `cutoff`. "Days ahead"
+     compares what is done with where that line stood at the end of
+     yesterday, measured in days of average pace. The floor is what is
+     left divided by the days left: the least that still finishes on
+     time. It is never a ceiling, so nothing here ever says "done for
+     today". */
+  function pyqStats(store, todayStr) {
+    const P = OS.CONFIG.PYQ;
+    const day = todayStr || new Date().toLocaleDateString('en-CA');
+    const log = store.state.pyq || {};
+    const dnum = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    const totalDays = dnum(P.cutoff) - dnum(P.start) + 1;
+    const elapsed = clamp(dnum(day) - dnum(P.start), 0, totalDays);   // full days before today
+    const daysLeft = clamp(dnum(P.cutoff) - dnum(day) + 1, 0, totalDays);
+
+    const sec = {};
+    P.SECTIONS.forEach(s => { sec[s.id] = { id: s.id, name: s.name, subject: s.subject, target: s.target, done: 0, wrong: 0, today: 0, todayWrong: 0 }; });
+
+    const perDay = {};
+    Object.keys(log).forEach(d => {
+      Object.entries(log[d] || {}).forEach(([id, c]) => {
+        if (!sec[id] || !c) return;
+        const done = c.d || 0, wrong = Math.min(done, c.w || 0);
+        sec[id].done += done; sec[id].wrong += wrong;
+        if (d === day) { sec[id].today += done; sec[id].todayWrong += wrong; }
+        perDay[d] = (perDay[d] || 0) + done;
+      });
+    });
+
+    const list = P.SECTIONS.map(s => {
+      const x = sec[s.id];
+      x.capped = Math.min(x.done, x.target);
+      x.beyond = Math.max(0, x.done - x.target);
+      x.pct = x.target ? Math.min(1, x.done / x.target) : 0;
+      x.acc = x.done ? (x.done - x.wrong) / x.done : null;
+      return x;
+    });
+
+    /* Questions beyond a section's target are a win, but they do not
+       pay off another section's debt, so the overall figure counts each
+       section only up to its own target. */
+    const target = list.reduce((a, x) => a + x.target, 0);
+    const counted = list.reduce((a, x) => a + x.capped, 0);
+    const done = list.reduce((a, x) => a + x.done, 0);
+    const wrong = list.reduce((a, x) => a + x.wrong, 0);
+    const doneToday = perDay[day] || 0;
+    const countedBeforeToday = list.reduce((a, x) => a + Math.min(x.target, x.done - x.today), 0);
+
+    const rate = target / totalDays;                       // plan questions per day
+    const expected = Math.min(target, rate * elapsed);     // where the line stood last night
+    const daysAhead = rate ? (counted - expected) / rate : 0;
+    const floor = daysLeft ? Math.ceil(Math.max(0, target - countedBeforeToday) / daysLeft) : 0;
+
+    let best = 0, bestDay = null;
+    Object.entries(perDay).forEach(([d, n]) => { if (n > best) { best = n; bestDay = d; } });
+
+    let sum7 = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(dnum(day) * 864e5 - i * 864e5).toISOString().slice(0, 10);
+      sum7 += perDay[d] || 0;
+    }
+
+    const rated = list.filter(x => x.done >= P.MIN_FOR_ACCURACY);
+    const weakest = rated.length ? rated.slice().sort((a, b) => a.acc - b.acc)[0] : null;
+
+    return {
+      list, target, counted, done, wrong, doneToday, floor, daysLeft, totalDays,
+      daysAhead, expected, best, bestDay, avg7: sum7 / 7,
+      acc: done ? (done - wrong) / done : null,
+      weakest, cleared: counted >= target
+    };
+  }
+
   OS.Engine = {
     daysUntil, fmtDate, cellRemaining, tally, priority,
-    actionQueue, lanes, pace, history, streak, activity, effortByPerson
+    actionQueue, lanes, pace, history, streak, activity, effortByPerson, pyqStats
   };
 })();
